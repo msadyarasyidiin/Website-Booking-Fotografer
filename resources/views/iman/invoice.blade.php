@@ -72,7 +72,7 @@
         </tbody>
     </table>
 
-    <h3>Riwayat Transaksi (Simulasi)</h3>
+    <h3>Riwayat Pembayaran</h3>
     <table>
         <thead>
             <tr>
@@ -101,7 +101,7 @@
     </table>
 
     <p class="muted" style="margin-top:20px">
-        Catatan: Pembayaran menggunakan simulator lokal proyek PAW. Biaya transportasi, tiket masuk, dan akomodasi disepakati terpisah bersama fotografer.
+        Catatan: Biaya transportasi, tiket masuk, dan akomodasi di luar paket disepakati terpisah bersama fotografer.
     </p>
 </body>
 </html>
