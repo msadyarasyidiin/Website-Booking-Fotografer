@@ -241,7 +241,7 @@ class BookingFlow
         }
         if ($p->kind === 'Refund') {
             $p->update(['state' => $result]);
-            $this->recordLog($b, 'Simulasi refund: '.$result, 'Transaksi #'.$p->id.' senilai Rp'.number_format($p->amount, 0, ',', '.'));
+            $this->recordLog($b, 'Status pengembalian dana: '.$result, 'Transaksi #'.$p->id.' senilai Rp'.number_format($p->amount, 0, ',', '.'));
 
             return;
         }

@@ -10,6 +10,10 @@
             ->whereIn('kind', ['DP', 'Pelunasan'])
             ->first();
         $canUploadBrief = ! $admin && in_array($b->state, [F::WAIT, F::REVIEW, F::CONFIRMED], true);
+        $phaseOrder = [F::WAIT => 1, F::REVIEW => 2, F::CONFIRMED => 3, F::SHOOT => 4, F::BILL => 5, F::PAID => 6, F::DONE => 7];
+        $currentPhase = $phaseOrder[$b->state] ?? 0;
+        $payMethod = session('iman_pay_method_' . $b->id, 'QRIS');
+        $payAmount = $b->state === F::WAIT ? $b->deposit() : $b->balance();
     @endphp
     <section class="wrap section">
         <a class="back" href="{{ route($admin ? 'iman.studio' : 'iman.orders') }}">← {{ $admin ? 'Studio' : 'Pesanan saya' }}</a>
@@ -22,6 +26,29 @@
         </div>
         @if ($studio->demo)
             <p class="flag">Mode demo aktif · Batas waktu dilewati</p>
+        @endif
+        @if ($currentPhase > 0)
+            <ol class="phase-steps" aria-label="Tahapan booking dan pembayaran">
+                @foreach ([
+                    1 => ['DP 30%', 'Menunggu DP'],
+                    2 => ['Persetujuan', 'Review studio'],
+                    3 => ['Terjadwal', 'Siap sesi'],
+                    4 => ['Sesi Foto', 'Berlangsung'],
+                    5 => ['Pelunasan 70%', 'Tagihan akhir'],
+                    6 => ['Selesai', 'Hasil Drive'],
+                ] as $step => [$title, $sub])
+                    @php
+                        $done = $currentPhase > $step || ($step === 6 && $b->state === F::DONE);
+                        $active = ! $done && ($currentPhase === $step || ($step === 6 && $b->state === F::PAID));
+                    @endphp
+                    <li class="{{ $done ? 'is-done' : ($active ? 'is-active' : '') }}">
+                        <span>{{ $done ? '✓' : $step }}</span>
+                        <div><b>{{ $title }}</b><small>{{ $sub }}</small></div>
+                    </li>
+                @endforeach
+            </ol>
+        @else
+            <p class="notice error" style="margin-top:0">Pesanan berstatus <b>{{ $b->state }}</b>{{ $b->reason ? ' · ' . $b->reason : '' }}</p>
         @endif
         <div class="columns">
             <div class="stack">
@@ -67,14 +94,14 @@
                 </article>
 
                 <article class="panel stack">
-                    <h2>Transaksi dummy</h2>
+                    <h2>Riwayat pembayaran</h2>
                     @forelse($b->payments->sortByDesc('id') as $p)
                         <div class="line">
-                            <div><b>{{ $p->kind }} · #{{ $p->id }}</b><small>{{ $p->state }}</small></div>
+                            <div><b>{{ $p->kind }} · #PAY-{{ str_pad($p->id, 5, '0', STR_PAD_LEFT) }}</b><small>{{ $p->state }}</small></div>
                             <strong>{{ $money($p->amount) }}</strong>
                         </div>
                     @empty
-                        <p>Belum ada transaksi.</p>
+                        <p>Belum ada pembayaran tercatat.</p>
                     @endforelse
                 </article>
 
@@ -128,23 +155,57 @@
             <aside class="stack">
                 @if (!$admin && in_array($b->state, [F::WAIT, F::BILL]))
                     <article class="panel stack">
-                        <h2>{{ $b->state === F::WAIT ? 'Bayar DP' : 'Pelunasan' }}</h2>
-                        <p>Simulator pembayaran untuk praktikum. Tidak ada uang yang ditagihkan.</p>
+                        <small>{{ $b->state === F::WAIT ? 'Fase 1 dari 2 · Uang Muka (DP 30%)' : 'Fase 2 dari 2 · Pelunasan Akhir (70%)' }}</small>
+                        <h2>{{ $b->state === F::WAIT ? 'Pembayaran DP 30%' : 'Pembayaran Pelunasan 70%' }}</h2>
+                        <div class="line">
+                            <span>Total tagihan</span>
+                            <b>{{ $money($payAmount) }}</b>
+                        </div>
                         @if (!$studio->demo && $b->state === F::WAIT)
-                            <small>Mulai atau ulangi DP sebelum
+                            <small>Selesaikan pembayaran DP sebelum
                                 {{ $b->created_at->copy()->addMinutes(30)->timezone(config('iman.timezone'))->format('d/m H:i') }}
-                                WIB. Transaksi pending tetap menahan slot.</small>
+                                WIB agar jadwal tidak dilepas otomatis.</small>
                         @endif
                         @if ($pending)
+                            <div class="pay-gateway stack">
+                                <div class="line">
+                                    <span>No. Tagihan</span>
+                                    <b>#PAY-{{ str_pad($pending->id, 5, '0', STR_PAD_LEFT) }}</b>
+                                </div>
+                                <div class="line">
+                                    <span>Metode</span>
+                                    <b>{{ $payMethod }}</b>
+                                </div>
+                                <div class="line">
+                                    <span>{{ $payMethod === 'QRIS' ? 'Merchant QRIS' : 'Nomor Pembayaran' }}</span>
+                                    <b>{{ $payMethod === 'QRIS' ? 'IMAN VISUAL SURABAYA' : '8801 0821 4666 ' . str_pad($pending->id, 4, '0', STR_PAD_LEFT) }}</b>
+                                </div>
+                                <div class="line">
+                                    <span>Status</span>
+                                    <span class="state">Menunggu Pembayaran</span>
+                                </div>
+                            </div>
                             <form class="stack" method="post" action="{{ route('iman.result', [$b, $pending->id]) }}">
-                                @csrf<label>Hasil simulasi<select name="result">
-                                        <option>Berhasil</option>
-                                        <option>Gagal</option>
-                                        <option>Pending</option>
-                                    </select></label><button class="pill yellow">Terapkan hasil simulasi</button></form>
-                        @else<form method="post" action="{{ route('iman.pay', $b) }}">@csrf<input type="hidden" name="kind"
-                                    value="{{ $b->state === F::WAIT ? 'DP' : 'Pelunasan' }}"><button class="pill yellow">Mulai pembayaran
-                                    dummy <i class="arrow-up" aria-hidden="true"></i></button></form>
+                                @csrf
+                                <button name="result" value="Berhasil" class="pill yellow">Konfirmasi Pembayaran Berhasil</button>
+                                <div class="actions">
+                                    <button name="result" value="Gagal" class="pill soft danger">Pembayaran Gagal</button>
+                                    <button name="result" value="Pending" class="link">Cek Status (Menunggu)</button>
+                                </div>
+                            </form>
+                        @else
+                            <form class="stack" method="post" action="{{ route('iman.pay', $b) }}">
+                                @csrf
+                                <input type="hidden" name="kind" value="{{ $b->state === F::WAIT ? 'DP' : 'Pelunasan' }}">
+                                <label>Metode pembayaran
+                                    <select name="method" required>
+                                        @foreach (['QRIS', 'Virtual Account BCA', 'Virtual Account Mandiri', 'Virtual Account BRI', 'E-Wallet (GoPay / OVO / DANA)'] as $m)
+                                            <option value="{{ $m }}" @selected($payMethod === $m)>{{ $m }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <button class="pill yellow">Bayar Sekarang <i class="arrow-up" aria-hidden="true"></i></button>
+                            </form>
                         @endif
                     </article>
                 @endif
@@ -251,17 +312,20 @@
                 @php($refund = $b->payments->where('kind', 'Refund')->sortByDesc('id')->first())
                 @if ($admin && $refund && $refund->state !== 'Berhasil')
                     <article class="panel stack">
-                        <h2>Refund dummy</h2>
+                        <h2>Pengembalian dana (Refund)</h2>
+                        <div class="line"><span>Nominal refund</span><b>{{ $money($refund->amount) }}</b></div>
                         @if ($refund->state === 'Gagal')
-                            <p>Hasil sebelumnya tercatat gagal. Periksa referensi #{{ $refund->id }} sebelum mengulang.</p>
-                            <form method="post" action="{{ route('iman.refund', $b) }}">@csrf<button class="pill dark">Ulangi
-                                    refund</button></form>
-                        @else<form class="stack" method="post" action="{{ route('iman.result', [$b, $refund->id]) }}">
-                                @csrf<label>Hasil simulasi refund<select name="result">
-                                        <option>Berhasil</option>
-                                        <option>Gagal</option>
-                                        <option>Pending</option>
-                                    </select></label><button class="pill dark">Catat hasil refund</button></form>
+                            <p>Pengembalian dana sebelumnya gagal. Periksa referensi #PAY-{{ str_pad($refund->id, 5, '0', STR_PAD_LEFT) }} sebelum mengulang.</p>
+                            <form method="post" action="{{ route('iman.refund', $b) }}">@csrf<button class="pill dark">Proses ulang refund</button></form>
+                        @else
+                            <form class="stack" method="post" action="{{ route('iman.result', [$b, $refund->id]) }}">
+                                @csrf
+                                <button name="result" value="Berhasil" class="pill yellow">Konfirmasi Refund Berhasil</button>
+                                <div class="actions">
+                                    <button name="result" value="Gagal" class="pill soft danger">Tandai Gagal</button>
+                                    <button name="result" value="Pending" class="link">Masih Diproses</button>
+                                </div>
+                            </form>
                         @endif
                     </article>
                 @endif

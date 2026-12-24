@@ -75,10 +75,16 @@ class TransaksiController
 
     public function bayar(Request $r, Booking $booking)
     {
-        $d = $r->validate(['kind' => 'required|in:DP,Pelunasan']);
+        $d = $r->validate([
+            'kind' => 'required|in:DP,Pelunasan',
+            'method' => 'nullable|string|max:60',
+        ]);
+        if (! empty($d['method'])) {
+            $r->session()->put('iman_pay_method_'.$booking->id, $d['method']);
+        }
         $this->flow->mutate($booking, fn ($b) => $this->flow->startPayment($b, $d['kind']));
 
-        return to_route('iman.detail', $booking)->with('ok', 'Transaksi dummy dibuat. Pilih hasil simulasi.');
+        return to_route('iman.detail', $booking)->with('ok', 'Tagihan pembayaran dibuat. Silakan selesaikan pembayaran.');
     }
 
     public function hasilSimulasi(Request $r, Booking $booking, int $payment)
@@ -86,7 +92,7 @@ class TransaksiController
         $d = $r->validate(['result' => 'required|in:Pending,Berhasil,Gagal']);
         $this->flow->mutate($booking, fn ($b, $demo) => $this->flow->result($b, $payment, $d['result'], (bool) $r->user()->iman_admin, $demo));
 
-        return to_route('iman.detail', $booking)->with('ok', 'Hasil simulator telah dicatat.');
+        return to_route('iman.detail', $booking)->with('ok', 'Status pembayaran telah diperbarui.');
     }
 
     public function pengajuan(Request $r, Booking $booking)
@@ -122,7 +128,7 @@ class TransaksiController
     {
         $this->flow->mutate($booking, fn ($b) => $this->flow->retryRefund($b));
 
-        return to_route('iman.detail', $booking)->with('ok', 'Percobaan refund dummy baru dibuat.');
+        return to_route('iman.detail', $booking)->with('ok', 'Permintaan pengembalian dana baru telah dibuat.');
     }
 
     public function simpanDokumentasi(Request $r, Booking $booking)

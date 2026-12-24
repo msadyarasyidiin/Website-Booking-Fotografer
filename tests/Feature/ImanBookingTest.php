@@ -221,7 +221,7 @@ class ImanBookingTest extends TestCase
         // Studio Excel (.xlsx), Studio PDF, CSV
         $this->actingAs($this->admin)->get(route('iman.exportExcel'))->assertOk();
         $this->actingAs($this->admin)->get(route('iman.exportPdf'))->assertOk()->assertHeader('content-type', 'application/pdf');
-        $this->actingAs($this->admin)->get(route('iman.export'))->assertDownload('iman-transaksi-simulasi.csv');
+        $this->actingAs($this->admin)->get(route('iman.export'))->assertDownload('iman-transaksi.csv');
 
         // Chart.js JSON data
         $this->actingAs($this->admin)->getJson(route('iman.chartData'))
