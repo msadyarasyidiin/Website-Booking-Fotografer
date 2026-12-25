@@ -543,13 +543,14 @@ textarea:focus-visible {
   align-items: baseline;
   border-bottom: 1px solid var(--line);
   padding-bottom: 9px;
-  overflow-wrap: anywhere;
 }
 .line > span {
   color: var(--muted);
+  flex-shrink: 0;
 }
 .line > b {
   text-align: end;
+  overflow-wrap: anywhere;
 }
 .line small {
   margin-top: 4px;
@@ -1005,6 +1006,13 @@ footer strong {
   border-bottom: 0;
   padding-bottom: 2px;
 }
+.timeline-item .line > b {
+  text-align: start;
+}
+.timeline-item .line > small {
+  flex-shrink: 0;
+  margin-top: 0;
+}
 .phase-steps {
   list-style: none;
   margin: 0 0 22px;
@@ -1142,11 +1150,36 @@ footer strong {
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 760px) {
+  .status-bar {
+    padding: 14px 16px;
+  }
+  .status-labels {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 14px;
+    font-size: 0.76rem;
+    text-align: left;
+  }
+}
 @media (max-width: 600px) {
   .scene::before {
     display: none;
   }
   .nav-user {
     display: none;
+  }
+  .line {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .line > b {
+    text-align: start;
+  }
+  .timeline-item .line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
 }
