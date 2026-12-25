@@ -11,6 +11,10 @@
                 <label>Nama lengkap
                     <input required name="name" value="{{ old('name', $user->name) }}">
                 </label>
+                <label>Username
+                    <input required name="username" minlength="3" maxlength="40"
+                        value="{{ old('username', $user->iman_username) }}" placeholder="contoh: dimas_p">
+                </label>
                 <label>Email
                     <input required type="email" name="email" value="{{ old('email', $user->email) }}">
                 </label>

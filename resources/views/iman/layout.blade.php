@@ -37,8 +37,9 @@
                 @endforeach
             </nav>
             <div class="account">@auth
+                    @php($displayUser = $user->iman_username ?: $user->name)
                     <a class="nav-user" href="{{ route('iman.profile') }}" title="Profil akun"
-                        @if (request()->routeIs('iman.profile')) aria-current="page" @endif>{{ $user->name }}</a>
+                        @if (request()->routeIs('iman.profile')) aria-current="page" @endif>{{ $displayUser }}</a>
                     <a class="pill yellow"
                         href="{{ route($user->iman_admin ? 'iman.studio' : 'iman.orders') }}">{{ $user->iman_admin ? 'Studio' : 'Pesanan' }}
                         @if ($badgeCount > 0)
@@ -63,7 +64,7 @@
                 @endforeach
                 <div class="drawer-divider"></div>
                 @auth
-                    <a href="{{ route('iman.profile') }}">Profil · {{ $user->name }}</a>
+                    <a href="{{ route('iman.profile') }}">{{ $user->iman_username ?: $user->name }}</a>
                     <a class="pill yellow" href="{{ route($user->iman_admin ? 'iman.studio' : 'iman.orders') }}">
                         {{ $user->iman_admin ? 'Dashboard Studio' : 'Pesanan Saya' }}
                         @if ($badgeCount > 0)

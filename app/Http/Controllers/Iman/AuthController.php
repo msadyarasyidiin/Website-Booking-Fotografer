@@ -19,20 +19,27 @@ class AuthController
 
     public function login(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt($data)) {
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi belum sesuai.']);
+        $raw = trim((string) ($request->input('login') ?? $request->input('email')));
+        $request->merge(['login' => $raw]);
+        $data = $request->validate(['login' => 'required|string|max:255', 'password' => 'required|string']);
+        $field = filter_var($data['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'iman_username';
+        $value = $field === 'iman_username' ? strtolower($data['login']) : $data['login'];
+        if (! Auth::attempt([$field => $value, 'password' => $data['password']])) {
+            throw ValidationException::withMessages(['login' => 'Username/email atau kata sandi belum sesuai.']);
         }
         $request->session()->regenerate();
+        $display = auth()->user()->iman_username ?: auth()->user()->name;
 
         return redirect()->intended(route(auth()->user()->iman_admin ? 'iman.studio' : 'iman.orders'))
-            ->with('toast', 'Selamat datang, '.auth()->user()->name.'!');
+            ->with('toast', 'Selamat datang, '.$display.'!');
     }
 
     public function register(Request $request)
     {
+        $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
         $data = $request->validate([
             'name' => 'required|string|max:100',
+            'username' => 'required|string|min:3|max:40|alpha_dash|unique:users,iman_username',
             'email' => 'required|email|max:255|unique:users,email',
             'phone' => ['required', 'string', 'max:25', 'regex:/^(\+?\d[\d\s\-]{7,18})$/'],
             'password' => 'required|string|min:8|max:72|confirmed',
@@ -41,12 +48,13 @@ class AuthController
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
+            'iman_username' => $data['username'],
             'iman_phone' => BookingFlow::normalizePhone($data['phone']),
         ]);
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('iman.services'))->with('toast', 'Selamat datang, '.$user->name.'!');
+        return redirect()->intended(route('iman.services'))->with('toast', 'Selamat datang, '.$user->iman_username.'!');
     }
 
     public function logout(Request $request)
@@ -66,13 +74,16 @@ class AuthController
     public function updateProfil(Request $request)
     {
         $user = $request->user();
+        $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
         $data = $request->validate([
             'name' => 'required|string|max:100',
+            'username' => ['required', 'string', 'min:3', 'max:40', 'alpha_dash', Rule::unique('users', 'iman_username')->ignore($user->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:25', 'regex:/^(\+?\d[\d\s\-]{7,18})$/'],
         ]);
         $user->forceFill([
             'name' => $data['name'],
+            'iman_username' => $data['username'],
             'email' => $data['email'],
             'iman_phone' => BookingFlow::normalizePhone($data['phone'] ?? null),
         ])->save();

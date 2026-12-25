@@ -7,11 +7,14 @@
             <form class="stack" method="post" action="{{ route($signup ? 'iman.signup' : 'iman.signin') }}">@csrf
                 @if ($signup)
                     <label>Nama lengkap<input required name="name" autocomplete="name" value="{{ old('name') }}"></label>
-                @endif
-                <label>Email<input required name="email" type="email" autocomplete="email" value="{{ old('email') }}"></label>
-                @if ($signup)
+                    <label>Username<input required name="username" autocomplete="username" minlength="3" maxlength="40"
+                            value="{{ old('username') }}" placeholder="contoh: dimas_p"></label>
+                    <label>Email<input required name="email" type="email" autocomplete="email" value="{{ old('email') }}"></label>
                     <label>Nomor WhatsApp / HP<input required name="phone" type="tel" autocomplete="tel"
                             value="{{ old('phone') }}" placeholder="0812... atau +62 812..."></label>
+                @else
+                    <label>Username atau Email<input required name="login" autocomplete="username"
+                            value="{{ old('login') }}" placeholder="Masukkan username atau email"></label>
                 @endif
                 <label>Kata sandi<input required type="password" name="password"
                         autocomplete="{{ $signup ? 'new-password' : 'current-password' }}"

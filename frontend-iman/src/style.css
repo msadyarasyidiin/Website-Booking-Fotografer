@@ -711,7 +711,7 @@ footer strong {
     display: none !important;
   }
   .nav-toggle {
-    display: flex;
+    display: flex !important;
     justify-self: end;
   }
   .status-labels {
