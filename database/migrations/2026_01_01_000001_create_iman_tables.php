@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $t) {
             $t->boolean('iman_admin')->default(false);
+            $t->string('iman_username', 40)->nullable()->unique();
             $t->string('iman_phone', 25)->nullable();
         });
         Schema::create('iman_settings', function (Blueprint $t) {
@@ -99,7 +100,7 @@ return new class extends Migration
             Schema::dropIfExists('iman_'.$name);
         }
         Schema::table('users', function (Blueprint $t) {
-            $t->dropColumn(['iman_admin', 'iman_phone']);
+            $t->dropColumn(['iman_admin', 'iman_username', 'iman_phone']);
         });
     }
 };

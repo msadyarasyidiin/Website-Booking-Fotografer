@@ -13,9 +13,15 @@ class TransaksiController
 {
     public function __construct(private BookingFlow $flow) {}
 
-    public function detail(Booking $booking)
+    public function detail(Request $r, Booking $booking)
     {
         $this->flow->sweep();
+        $prev = (string) parse_url(url()->previous(), PHP_URL_PATH);
+        if ($prev === '/layanan') {
+            $r->session()->put('iman_pay_return_'.$booking->id, route('iman.services'));
+        } elseif ($prev === '/pesanan') {
+            $r->session()->put('iman_pay_return_'.$booking->id, route('iman.orders'));
+        }
         $b = $booking->refresh()->load('user', 'service', 'slot', 'payments', 'changes.slot', 'logs.actor');
         $studio = Studio::current();
         $slots = BookingFlow::openSlots($studio->demo, false)->get();
@@ -90,7 +96,14 @@ class TransaksiController
     public function hasilSimulasi(Request $r, Booking $booking, int $payment)
     {
         $d = $r->validate(['result' => 'required|in:Pending,Berhasil,Gagal']);
-        $this->flow->mutate($booking, fn ($b, $demo) => $this->flow->result($b, $payment, $d['result'], (bool) $r->user()->iman_admin, $demo));
+        $isAdmin = (bool) $r->user()->iman_admin;
+        $this->flow->mutate($booking, fn ($b, $demo) => $this->flow->result($b, $payment, $d['result'], $isAdmin, $demo));
+
+        if ($d['result'] === 'Gagal' && ! $isAdmin) {
+            $back = $r->session()->get('iman_pay_return_'.$booking->id, route('iman.orders'));
+
+            return redirect()->to($back)->with('toast_error', 'Pembayaran gagal. Silakan coba kembali dari menu Pesanan.');
+        }
 
         return to_route('iman.detail', $booking)->with('ok', 'Status pembayaran telah diperbarui.');
     }

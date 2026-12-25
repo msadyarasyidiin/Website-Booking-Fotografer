@@ -33,8 +33,11 @@ class ImanSeeder extends Seeder
                 'name' => 'Iman',
                 'password' => Hash::make($password),
                 'iman_admin' => true,
+                'iman_username' => 'iman',
                 'iman_phone' => $wa,
             ])->save();
+        } elseif (! $admin->iman_username) {
+            $admin->forceFill(['iman_username' => 'iman'])->save();
         }
         Studio::firstOrCreate(['id' => 1], ['demo' => false, 'whatsapp' => $wa]);
         $packs = [
@@ -79,16 +82,16 @@ class ImanSeeder extends Seeder
     public function seedDemoOrders(User $admin): void
     {
         $customers = [
-            ['Dimas Pratama', 'dimas@example.test', '6281234560001'],
-            ['Nadia Kusuma', 'nadia@example.test', '6281234560002'],
-            ['Bagas Saputra', 'bagas@example.test', '6281234560003'],
-            ['Rina Wulandari', 'rina@example.test', '6281234560004'],
-            ['Fajar Nugroho', 'fajar@example.test', '6281234560005'],
+            ['Dimas Pratama', 'dimas@example.test', '6281234560001', 'dimas'],
+            ['Nadia Kusuma', 'nadia@example.test', '6281234560002', 'nadia'],
+            ['Bagas Saputra', 'bagas@example.test', '6281234560003', 'bagas'],
+            ['Rina Wulandari', 'rina@example.test', '6281234560004', 'rina'],
+            ['Fajar Nugroho', 'fajar@example.test', '6281234560005', 'fajar'],
         ];
 
         $users = collect($customers)->map(fn ($c) => User::firstOrCreate(
             ['email' => $c[1]],
-            ['name' => $c[0], 'password' => Hash::make('pelanggan123'), 'iman_admin' => false, 'iman_phone' => $c[2]]
+            ['name' => $c[0], 'password' => Hash::make('pelanggan123'), 'iman_admin' => false, 'iman_phone' => $c[2], 'iman_username' => $c[3]]
         ));
 
         $services = Service::orderBy('id')->get();

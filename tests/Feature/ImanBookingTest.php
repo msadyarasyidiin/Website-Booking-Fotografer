@@ -77,9 +77,9 @@ class ImanBookingTest extends TestCase
     public function test_full_demo_flow_and_private_contact(): void
     {
         $b = $this->book();
-        $this->get(route('iman.detail', $b))->assertOk()->assertDontSee('wa.me/6282146663459');
+        $this->get(route('iman.detail', $b))->assertOk()->assertDontSee('Hubungi fotografer');
         $this->approve($b);
-        $this->actingAs($this->owner)->get(route('iman.detail', $b))->assertOk()->assertSee('https://wa.me/6282146663459')->assertSee('+62 82146663459');
+        $this->actingAs($this->owner)->get(route('iman.detail', $b))->assertOk()->assertSee('Hubungi fotografer')->assertSee('https://wa.me/6282146663459');
         $this->actingAs($this->admin)->post(route('iman.action', $b), ['action' => 'start'])->assertSessionHasErrors();
         $this->post(route('iman.settings'), ['demo' => 1, 'whatsapp' => '+62 82146663459'])->assertSessionHasNoErrors();
         foreach (['start', 'finish'] as $action) {
@@ -114,7 +114,9 @@ class ImanBookingTest extends TestCase
         $this->artisan('iman:tenggat')->assertExitCode(0);
         $this->assertSame(F::WAIT, $b->fresh()->state);
         $p = $b->payments()->firstOrFail();
-        $this->post(route('iman.result', [$b, $p->id]), ['result' => 'Gagal'])->assertSessionHasNoErrors();
+        $this->post(route('iman.result', [$b, $p->id]), ['result' => 'Gagal'])
+            ->assertRedirect(route('iman.orders'))
+            ->assertSessionHas('toast_error');
         $this->assertSame(F::CANCEL, $b->fresh()->state);
         $this->assertNull($b->fresh()->active_slot_id);
     }
@@ -246,15 +248,22 @@ class ImanBookingTest extends TestCase
         // Profile & password update
         $this->actingAs($this->owner)->get(route('iman.profile'))->assertOk();
         $this->actingAs($this->owner)->post(route('iman.profile.update'), [
-            'name' => 'Pelanggan Baru', 'email' => $this->owner->email, 'phone' => '081299998888',
+            'name' => 'Pelanggan Baru', 'username' => 'pelanggan_baru', 'email' => $this->owner->email, 'phone' => '081299998888',
         ])->assertSessionHasNoErrors();
         $this->assertSame('6281299998888', $this->owner->fresh()->iman_phone);
+        $this->assertSame('pelanggan_baru', $this->owner->fresh()->iman_username);
 
         $this->owner->forceFill(['password' => Hash::make('sandilama123')])->save();
         $this->actingAs($this->owner)->post(route('iman.profile.password'), [
             'current_password' => 'sandilama123', 'password' => 'sandibaru456', 'password_confirmation' => 'sandibaru456',
         ])->assertSessionHasNoErrors();
         $this->assertTrue(Hash::check('sandibaru456', $this->owner->fresh()->password));
+
+        // Login via username
+        $this->post(route('iman.logout'));
+        $this->post(route('iman.signin'), ['login' => 'pelanggan_baru', 'password' => 'sandibaru456'])
+            ->assertRedirect(route('iman.orders'));
+        $this->actingAs($this->owner)->get(route('iman.home'))->assertSee('pelanggan_baru');
 
         // Bulk slot generation & customers admin page
         $before = Slot::count();
@@ -297,7 +306,7 @@ class ImanBookingTest extends TestCase
         $target = route('iman.form', ['service' => $this->service->id, 'slot' => $this->slot->id]);
         $this->get($target)->assertRedirect(route('iman.login'));
         $this->post(route('iman.signup'), [
-            'name' => 'Pelanggan', 'email' => 'new@example.test', 'phone' => '081234567890',
+            'name' => 'Pelanggan', 'username' => 'pelanggan_uji', 'email' => 'new@example.test', 'phone' => '081234567890',
             'password' => 'latihan-aman-123', 'password_confirmation' => 'latihan-aman-123',
         ])->assertRedirect($target);
         $this->get($target)->assertOk();
@@ -322,7 +331,7 @@ class ImanBookingTest extends TestCase
             $this->post(route('iman.result', [$b, $r->id]), compact('result'))->assertSessionHasNoErrors();
         }
         $this->assertEquals(1, $b->payments()->where('kind', 'Refund')->count());
-        $this->actingAs($this->owner)->get(route('iman.detail', $b))->assertDontSee('wa.me/6282146663459');
+        $this->actingAs($this->owner)->get(route('iman.detail', $b))->assertDontSee('Hubungi fotografer');
     }
 
     public function test_demo_seeder_generates_dummy_bookings(): void
