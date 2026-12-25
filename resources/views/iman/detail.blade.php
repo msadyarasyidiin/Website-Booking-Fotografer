@@ -9,7 +9,6 @@
             ->where('state', 'Pending')
             ->whereIn('kind', ['DP', 'Pelunasan'])
             ->first();
-        $canUploadBrief = ! $admin && in_array($b->state, [F::WAIT, F::REVIEW, F::CONFIRMED], true);
         $phaseOrder = [F::WAIT => 2, F::REVIEW => 3, F::CONFIRMED => 4, F::SHOOT => 5, F::BILL => 6, F::PAID => 7, F::DONE => 8];
         $currentPhase = $phaseOrder[$b->state] ?? 0;
         $phasePct = match ($b->state) {
@@ -143,24 +142,6 @@
                         @endforeach
                     </article>
                 @endif
-
-                <article class="panel stack">
-                    <h2>Timeline riwayat status</h2>
-                    @forelse($b->logs as $log)
-                        <div class="timeline-item">
-                            <div class="line">
-                                <b>{{ $log->title }}</b>
-                                <small>{{ $log->created_at->timezone(config('iman.timezone'))->format('d/m/Y H:i') }} WIB</small>
-                            </div>
-                            <small>Status: {{ $log->state }}@if ($log->actor) · oleh {{ $log->actor->name }}@endif</small>
-                            @if ($log->note)
-                                <p class="muted" style="margin-top:4px">{{ $log->note }}</p>
-                            @endif
-                        </div>
-                    @empty
-                        <p class="muted">Belum ada catatan riwayat.</p>
-                    @endforelse
-                </article>
             </div>
 
             <aside class="stack">
@@ -235,31 +216,6 @@
                     </article>
                 @endif
 
-                @if ($canUploadBrief)
-                    <article class="panel stack">
-                        <h2>Referensi / brief</h2>
-                        @if ($b->brief_path)
-                            <p class="muted">File brief sudah terlampir: <b>{{ $b->brief_name ?: 'file' }}</b>.</p>
-                            <a class="pill soft" href="{{ route('iman.brief', $b) }}">Unduh brief ↓</a>
-                            <details>
-                                <summary>Ganti file brief</summary>
-                                <form class="stack" method="post" enctype="multipart/form-data" action="{{ route('iman.uploadBrief', $b) }}">
-                                    @csrf
-                                    <label>File pengganti (PDF/JPG/PNG/WebP · maks. 5 MB)<input type="file" name="brief" required accept=".pdf,image/jpeg,image/png,image/webp"></label>
-                                    <button class="pill dark">Simpan pengganti</button>
-                                </form>
-                            </details>
-                        @else
-                            <p class="muted">Opsional — unggah referensi foto/brief (PDF/JPG/PNG/WebP maks. 5 MB). Disimpan privat untuk Anda dan fotografer.</p>
-                            <form class="stack" method="post" enctype="multipart/form-data" action="{{ route('iman.uploadBrief', $b) }}">
-                                @csrf
-                                <label>File brief<input type="file" name="brief" required accept=".pdf,image/jpeg,image/png,image/webp"></label>
-                                <button class="pill dark">Unggah file brief</button>
-                            </form>
-                        @endif
-                    </article>
-                @endif
-
                 @if ($b->state === F::REVIEW)
                     <article class="panel stack">
                         <h2>Persetujuan fotografer</h2>
@@ -322,6 +278,12 @@
                         </form>
                     </article>
                 @endif
+                @if ($admin && $b->state === F::BILL)
+                    <article class="panel stack">
+                        <h2>Menunggu pelunasan</h2>
+                        <p class="muted">Tagihan pelunasan 70% sebesar <b>{{ $money($b->balance()) }}</b> sudah dibuka. Tautan Google Drive dapat diunggah setelah pelanggan melunasi.</p>
+                    </article>
+                @endif
                 @if ($admin && in_array($b->state, [F::PAID, F::DONE]))
                     <article class="panel stack">
                         <h2>Hasil dokumentasi</h2>
@@ -357,6 +319,23 @@
                         @endif
                     </article>
                 @endif
+                <article class="panel stack">
+                    <h2>Timeline riwayat status</h2>
+                    @forelse($b->logs as $log)
+                        <div class="timeline-item">
+                            <div class="line">
+                                <b>{{ $log->title }}</b>
+                                <small>{{ $log->created_at->timezone(config('iman.timezone'))->format('d/m/Y H:i') }} WIB</small>
+                            </div>
+                            <small>Status: {{ $log->state }}@if ($log->actor) · oleh {{ $log->actor->name }}@endif</small>
+                            @if ($log->note)
+                                <p class="muted" style="margin-top:4px">{{ $log->note }}</p>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="muted">Belum ada catatan riwayat.</p>
+                    @endforelse
+                </article>
             </aside>
         </div>
 </section>@endsection
