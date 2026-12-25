@@ -10,8 +10,18 @@
             ->whereIn('kind', ['DP', 'Pelunasan'])
             ->first();
         $canUploadBrief = ! $admin && in_array($b->state, [F::WAIT, F::REVIEW, F::CONFIRMED], true);
-        $phaseOrder = [F::WAIT => 1, F::REVIEW => 2, F::CONFIRMED => 3, F::SHOOT => 4, F::BILL => 5, F::PAID => 6, F::DONE => 7];
+        $phaseOrder = [F::WAIT => 2, F::REVIEW => 3, F::CONFIRMED => 4, F::SHOOT => 5, F::BILL => 6, F::PAID => 7, F::DONE => 8];
         $currentPhase = $phaseOrder[$b->state] ?? 0;
+        $phasePct = match ($b->state) {
+            F::WAIT => 28,
+            F::REVIEW => 42,
+            F::CONFIRMED => 57,
+            F::SHOOT => 71,
+            F::BILL => 85,
+            F::PAID => 94,
+            F::DONE => 100,
+            default => 0,
+        };
         $payMethod = session('iman_pay_method_' . $b->id, 'QRIS');
         $payAmount = $b->state === F::WAIT ? $b->deposit() : $b->balance();
     @endphp
@@ -28,25 +38,26 @@
             <p class="flag">Mode demo aktif · Batas waktu dilewati</p>
         @endif
         @if ($currentPhase > 0)
-            <ol class="phase-steps" aria-label="Tahapan booking dan pembayaran">
-                @foreach ([
-                    1 => ['DP 30%', 'Menunggu DP'],
-                    2 => ['Persetujuan', 'Review studio'],
-                    3 => ['Terjadwal', 'Siap sesi'],
-                    4 => ['Sesi Foto', 'Berlangsung'],
-                    5 => ['Pelunasan 70%', 'Tagihan akhir'],
-                    6 => ['Selesai', 'Hasil Drive'],
-                ] as $step => [$title, $sub])
-                    @php
-                        $done = $currentPhase > $step || ($step === 6 && $b->state === F::DONE);
-                        $active = ! $done && ($currentPhase === $step || ($step === 6 && $b->state === F::PAID));
-                    @endphp
-                    <li class="{{ $done ? 'is-done' : ($active ? 'is-active' : '') }}">
-                        <span>{{ $done ? '✓' : $step }}</span>
-                        <div><b>{{ $title }}</b><small>{{ $sub }}</small></div>
-                    </li>
-                @endforeach
-            </ol>
+            <div class="status-bar" aria-label="Tahapan booking dan pembayaran">
+                <div class="status-track"><div class="status-fill" style="width:{{ $phasePct }}%"></div></div>
+                <div class="status-labels">
+                    @foreach ([
+                        1 => 'Pilih Jadwal',
+                        2 => 'DP 30%',
+                        3 => 'Persetujuan',
+                        4 => 'Terjadwal',
+                        5 => 'Sesi Foto',
+                        6 => 'Pelunasan',
+                        7 => 'Selesai',
+                    ] as $step => $label)
+                        @php
+                            $done = $currentPhase > $step || ($step === 7 && $b->state === F::DONE);
+                            $active = ! $done && ($currentPhase === $step || ($step === 7 && $b->state === F::PAID));
+                        @endphp
+                        <span class="{{ $done ? 'is-done' : ($active ? 'is-active' : '') }}">{{ $label }}</span>
+                    @endforeach
+                </div>
+            </div>
         @else
             <p class="notice error" style="margin-top:0">Pesanan berstatus <b>{{ $b->state }}</b>{{ $b->reason ? ' · ' . $b->reason : '' }}</p>
         @endif
@@ -125,7 +136,7 @@
                                         <label>Catatan keputusan (wajib untuk penolakan)<input name="reply"></label>
                                         <div class="actions"><button name="choice" value="accept"
                                                 class="pill yellow">Setujui</button><button name="choice" value="deny"
-                                                class="pill soft">Tolak</button></div>
+                                                class="pill soft" data-confirm="Apakah Anda yakin menolak pengajuan ini?">Tolak</button></div>
                                     </form>
                                 @endif
                             </div>
@@ -189,7 +200,8 @@
                                 @csrf
                                 <button name="result" value="Berhasil" class="pill yellow">Konfirmasi Pembayaran Berhasil</button>
                                 <div class="actions">
-                                    <button name="result" value="Gagal" class="pill soft danger">Pembayaran Gagal</button>
+                                    <button name="result" value="Gagal" class="pill soft danger"
+                                        data-confirm="Tandai pembayaran ini sebagai gagal?">Pembayaran Gagal</button>
                                     <button name="result" value="Pending" class="link">Cek Status (Menunggu)</button>
                                 </div>
                             </form>
@@ -226,12 +238,25 @@
                 @if ($canUploadBrief)
                     <article class="panel stack">
                         <h2>Referensi / brief</h2>
-                        <p class="muted">Unggah atau ganti file brief (PDF/JPG/PNG/WebP maks. 5 MB). File disimpan privat dan hanya bisa diunduh Anda dan fotografer.</p>
-                        <form class="stack" method="post" enctype="multipart/form-data" action="{{ route('iman.uploadBrief', $b) }}">
-                            @csrf
-                            <label>File brief<input type="file" name="brief" required accept=".pdf,image/jpeg,image/png,image/webp"></label>
-                            <button class="pill dark">{{ $b->brief_path ? 'Ganti file brief' : 'Unggah file brief' }}</button>
-                        </form>
+                        @if ($b->brief_path)
+                            <p class="muted">File brief sudah terlampir: <b>{{ $b->brief_name ?: 'file' }}</b>.</p>
+                            <a class="pill soft" href="{{ route('iman.brief', $b) }}">Unduh brief ↓</a>
+                            <details>
+                                <summary>Ganti file brief</summary>
+                                <form class="stack" method="post" enctype="multipart/form-data" action="{{ route('iman.uploadBrief', $b) }}">
+                                    @csrf
+                                    <label>File pengganti (PDF/JPG/PNG/WebP · maks. 5 MB)<input type="file" name="brief" required accept=".pdf,image/jpeg,image/png,image/webp"></label>
+                                    <button class="pill dark">Simpan pengganti</button>
+                                </form>
+                            </details>
+                        @else
+                            <p class="muted">Opsional — unggah referensi foto/brief (PDF/JPG/PNG/WebP maks. 5 MB). Disimpan privat untuk Anda dan fotografer.</p>
+                            <form class="stack" method="post" enctype="multipart/form-data" action="{{ route('iman.uploadBrief', $b) }}">
+                                @csrf
+                                <label>File brief<input type="file" name="brief" required accept=".pdf,image/jpeg,image/png,image/webp"></label>
+                                <button class="pill dark">Unggah file brief</button>
+                            </form>
+                        @endif
                     </article>
                 @endif
 
@@ -245,7 +270,8 @@
                             <form class="stack" method="post" action="{{ route('iman.action', $b) }}">@csrf<label>Alasan jika
                                     ditolak<input name="reason"></label>
                                 <div class="actions"><button name="action" value="approve" class="pill yellow">Setujui
-                                        booking</button><button name="action" value="reject" class="pill soft">Tolak</button></div>
+                                        booking</button><button name="action" value="reject" class="pill soft"
+                                        data-confirm="Tolak booking ini dan ajukan pengembalian dana penuh?">Tolak</button></div>
                             </form>
                         @else<p>Kontak WhatsApp fotografer tersedia setelah booking disetujui.</p>
                         @endif
@@ -256,7 +282,8 @@
                         <h2>Sesi pemotretan</h2>
                         <form method="post" action="{{ route('iman.action', $b) }}">@csrf
                             <button name="action" value="{{ $b->state === F::SHOOT ? 'finish' : 'start' }}"
-                                class="pill yellow">{{ $b->state === F::SHOOT ? 'Tandai sesi selesai' : 'Mulai sesi' }}</button>
+                                class="pill yellow"
+                                @if ($b->state === F::SHOOT) data-confirm="Tandai sesi selesai dan buka tagihan pelunasan 70%?" @endif>{{ $b->state === F::SHOOT ? 'Tandai sesi selesai' : 'Mulai sesi' }}</button>
                         </form>
                         @if ($b->state === F::CONFIRMED)
                             <details>
@@ -322,7 +349,8 @@
                                 @csrf
                                 <button name="result" value="Berhasil" class="pill yellow">Konfirmasi Refund Berhasil</button>
                                 <div class="actions">
-                                    <button name="result" value="Gagal" class="pill soft danger">Tandai Gagal</button>
+                                    <button name="result" value="Gagal" class="pill soft danger"
+                                        data-confirm="Tandai pengembalian dana ini sebagai gagal?">Tandai Gagal</button>
                                     <button name="result" value="Pending" class="link">Masih Diproses</button>
                                 </div>
                             </form>
